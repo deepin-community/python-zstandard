@@ -1,2 +1,6 @@
 0001-Use-system-zstd-by-default.patch
 0002-Disable-test_features.patch
+0003-use-zstd-1.5.7.patch
+0004-update-vendored-zstd-1.5.7.patch
+0005-update-make-cffi-zstd-1.5.7.patch
+0006-update-backend-cffi-zstd-1.5.7.patch
