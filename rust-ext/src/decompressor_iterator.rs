@@ -10,7 +10,7 @@ use {
         stream::{make_in_buffer_source, InBufferSource},
         zstd_safe::DCtx,
     },
-    pyo3::{exceptions::PyValueError, prelude::*, types::PyBytes},
+    pyo3::{exceptions::PyValueError, prelude::*, types::PyBytes, IntoPyObjectExt},
     std::{cmp::min, sync::Arc},
 };
 
@@ -21,6 +21,8 @@ pub struct ZstdDecompressorIterator {
     write_size: usize,
     finished_output: bool,
 }
+
+unsafe impl Sync for ZstdDecompressorIterator {}
 
 #[pymethods]
 impl ZstdDecompressorIterator {
@@ -57,8 +59,8 @@ impl ZstdDecompressorIterator {
             // Emit chunk if output buffer has data.
             if !dest_buffer.is_empty() {
                 // TODO avoid buffer copy.
-                let chunk = PyBytes::new_bound(py, &dest_buffer);
-                return Ok(Some(chunk.into_py(py)));
+                let chunk = PyBytes::new(py, &dest_buffer);
+                return Ok(Some(chunk.into_py_any(py)?));
             }
 
             // Repeat loop to collect more input data.
@@ -68,8 +70,8 @@ impl ZstdDecompressorIterator {
         // Input is exhausted. Emit what we have or finish.
         if !dest_buffer.is_empty() {
             // TODO avoid buffer copy.
-            let chunk = PyBytes::new_bound(py, &dest_buffer);
-            Ok(Some(chunk.into_py(py)))
+            let chunk = PyBytes::new(py, &dest_buffer);
+            Ok(Some(chunk.into_py_any(py)?))
         } else {
             Ok(None)
         }

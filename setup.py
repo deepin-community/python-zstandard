@@ -7,39 +7,56 @@
 
 from __future__ import print_function
 
-import platform
 import os
+import platform
 import sys
+import sysconfig
+
+from packaging.version import Version
 from setuptools import setup
 
-# Python 3.12 dropped distutils from the stdlib. Try to access it via
-# setuptools.
-try:
-    from setuptools._distutils.version import LooseVersion
-except ImportError:
-    from distutils.version import LooseVersion
-
-if sys.version_info[0:2] < (3, 8):
-    print("Python 3.8+ is required", file=sys.stderr)
+if sys.version_info[0:2] < (3, 9):
+    print("Python 3.9+ is required", file=sys.stderr)
     sys.exit(1)
 
 # Need change in 1.10 for ffi.from_buffer() to handle all buffer types
 # (like memoryview).
 # Need feature in 1.11 for ffi.gc() to declare size of objects so we avoid
 # garbage collection pitfalls.
-MINIMUM_CFFI_VERSION = "1.11"
+# Require 1.17 everywhere so we don't have to think about supporting older
+# versions.
+# Require 2.0 for Python 3.14+ to add improved free-threading support
+MINIMUM_CFFI_VERSION = "2.0" if sys.version_info[0:2] >= (3, 14) else "1.17"
 
-# Need 1.17+ on 3.13 to avoid deprecated and removed APIs.
-if sys.version_info[0:2] >= (3, 13):
-    MINIMUM_CFFI_VERSION = "1.17"
+ext_suffix = os.environ.get("SETUPTOOLS_EXT_SUFFIX")
+if ext_suffix:
+    import sysconfig
+
+    # setuptools._distutils.command.build_ext doesn't use
+    # SETUPTOOLS_EXT_SUFFIX like setuptools.command.build_ext does.
+    # Work around the issue so that cross-compilation can work
+    # properly.
+    sysconfig.get_config_vars()["EXT_SUFFIX"] = ext_suffix
+    try:
+        # Older versions of python didn't have EXT_SUFFIX, and setuptools
+        # sets its own value, but since we've already set one, we don't
+        # want setuptools to overwrite it.
+        import setuptools._distutils.compat.py39 as py39compat
+    except ImportError:
+        try:
+            import setuptools._distutils.py39compat as py39compat
+        except ImportError:
+            pass
+    if py39compat:
+        py39compat.add_ext_suffix = lambda vars: None
 
 try:
     import cffi
 
     # PyPy (and possibly other distros) have CFFI distributed as part of
     # them.
-    cffi_version = LooseVersion(cffi.__version__)
-    if cffi_version < LooseVersion(MINIMUM_CFFI_VERSION):
+    cffi_version = Version(Version(cffi.__version__).base_version)
+    if cffi_version < Version(MINIMUM_CFFI_VERSION):
         print(
             "CFFI %s or newer required (%s found); "
             "not building CFFI backend" % (MINIMUM_CFFI_VERSION, cffi_version),
@@ -52,7 +69,7 @@ except ImportError:
 
 sys.path.insert(0, ".")
 
-import setup_zstd
+import setup_zstd  # noqa: E402
 
 SUPPORT_LEGACY = False
 SYSTEM_ZSTD = False
@@ -67,6 +84,16 @@ if os.environ.get("ZSTD_WARNINGS_AS_ERRORS", ""):
 # PyPy doesn't support the C backend.
 if platform.python_implementation() == "PyPy":
     C_BACKEND = False
+
+# cffi 2.0 only introduced no-GIL support for 3.14+.
+if sys.version_info[0:2] < (3, 14) and sysconfig.get_config_var(
+    "Py_GIL_DISABLED"
+):
+    print(
+        "cffi backend requires 3.14+ for nogil Python; disabling cffi",
+        file=sys.stderr,
+    )
+    CFFI_BACKEND = False
 
 if "--legacy" in sys.argv:
     SUPPORT_LEGACY = True
@@ -125,44 +152,16 @@ with open("c-ext/python-zstandard.h", "r") as fh:
 
 if not version:
     raise Exception(
-        "could not resolve package version; " "this should never happen"
+        "could not resolve package version; this should never happen"
     )
 
 setup(
     name="zstandard",
     version=version,
-    description="Zstandard bindings for Python",
-    long_description=open("README.rst", "r").read(),
-    url="https://github.com/indygreg/python-zstandard",
-    author="Gregory Szorc",
-    author_email="gregory.szorc@gmail.com",
-    license="BSD",
-    python_requires=">=3.8",
-    classifiers=[
-        "Development Status :: 5 - Production/Stable",
-        "Intended Audience :: Developers",
-        "License :: OSI Approved :: BSD License",
-        "Programming Language :: C",
-        "Programming Language :: Python :: 3.8",
-        "Programming Language :: Python :: 3.9",
-        "Programming Language :: Python :: 3.10",
-        "Programming Language :: Python :: 3.11",
-        "Programming Language :: Python :: 3.12",
-        "Programming Language :: Python :: 3.13",
-    ],
-    keywords=["zstandard", "zstd", "compression"],
     packages=["zstandard"],
     package_data={"zstandard": ["__init__.pyi", "py.typed"]},
     ext_modules=extensions,
     cmdclass={"build_ext": setup_zstd.RustBuildExt},
     test_suite="tests",
-    install_requires=[
-        # cffi is required on PyPy.
-        "cffi>=%s; platform_python_implementation == 'PyPy'"
-        % MINIMUM_CFFI_VERSION
-    ],
-    extras_require={
-        "cffi": ["cffi>=%s" % MINIMUM_CFFI_VERSION],
-    },
     tests_require=["hypothesis"],
 )

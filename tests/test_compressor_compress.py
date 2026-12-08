@@ -52,7 +52,7 @@ class TestCompressor_compress(unittest.TestCase):
 
         cctx = zstd.ZstdCompressor(level=3, write_content_size=False)
         result = cctx.compress(b"".join(chunks))
-        self.assertEqual(len(result), 999)
+        self.assertEqual(len(result), 1029)
         self.assertEqual(result[0:4], b"\x28\xb5\x2f\xfd")
 
         # This matches the test for read_to_iter() below.
@@ -69,7 +69,7 @@ class TestCompressor_compress(unittest.TestCase):
 
     def test_negative_level(self):
         cctx = zstd.ZstdCompressor(level=-4)
-        result = cctx.compress(b"foo" * 256)
+        cctx.compress(b"foo" * 256)
 
     def test_no_magic(self):
         params = zstd.ZstdCompressionParameters.from_level(
@@ -198,8 +198,7 @@ class TestCompressor_compress(unittest.TestCase):
 
         self.assertEqual(
             result,
-            b"\x28\xb5\x2f\xfd\x23\x27\x42\xfc\x42\x03\x19\x00\x00"
-            b"\x66\x6f\x6f",
+            b"\x28\xb5\x2f\xfd\x23\x27\x42\xfc\x42\x03\x19\x00\x00\x66\x6f\x6f",
         )
 
     def test_multithreaded_compression_params(self):

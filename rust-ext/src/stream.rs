@@ -5,7 +5,7 @@
 // of the BSD license. See the LICENSE file for details.
 
 use {
-    pyo3::{buffer::PyBuffer, exceptions::PyValueError, prelude::*},
+    pyo3::{buffer::PyBuffer, exceptions::PyValueError, prelude::*, IntoPyObjectExt},
     zstd_sys::ZSTD_inBuffer,
 };
 
@@ -58,7 +58,7 @@ impl InBufferSource for ReadSource {
         // Attempt to read new data.
         } else {
             let data = self.source.call_method1(py, "read", (self.read_size,))?;
-            let buffer = PyBuffer::get_bound(data.bind(py))?;
+            let buffer = PyBuffer::get(data.bind(py))?;
 
             if buffer.len_bytes() == 0 {
                 self.finished = true;
@@ -139,21 +139,21 @@ pub(crate) fn make_in_buffer_source(
 ) -> PyResult<Box<dyn InBufferSource + Send>> {
     if source.hasattr("read")? {
         Ok(Box::new(ReadSource {
-            source: source.into_py(py),
+            source: source.into_py_any(py)?,
             buffer: None,
             read_size,
             finished: false,
             offset: 0,
         }))
     } else {
-        let buffer = PyBuffer::get_bound(&source.as_borrowed()).map_err(|_| {
+        let buffer = PyBuffer::get(&source.as_borrowed()).map_err(|_| {
             PyValueError::new_err(
                 "must pass an object with a read() method or conforms to buffer protocol",
             )
         })?;
 
         Ok(Box::new(BufferSource {
-            source: source.into_py(py),
+            source: source.into_py_any(py)?,
             buffer,
             offset: 0,
         }))
