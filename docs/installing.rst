@@ -22,7 +22,7 @@ this package with ``conda``.
 Requirements
 ============
 
-This package is designed to run with Python 3.8, 3.9, 3.10, and 3.11
+This package is designed to run with Python 3.9, 3.10, 3.11, and 3.12
 on common platforms (Linux, Windows, and OS X). On PyPy (both PyPy2 and PyPy3)
 we support version 6.0.0 and above. x86 and x86_64 are well-tested on Windows.
 Only x86_64 is well-tested on Linux and macOS.
@@ -50,12 +50,7 @@ Legacy Format Support
 To enable legacy zstd format support which is needed to handle files compressed
 with zstd < 1.0 you need to provide an installation option::
 
-   $ pip install zstandard --install-option="--legacy"
-
-and since pip 7.0 it is possible to have the following line in your
-requirements.txt::
-
-   zstandard --install-option="--legacy"
+   $ pip install zstandard --config-settings='--global-option=--legacy'
 
 All Install Arguments
 =====================
@@ -70,10 +65,6 @@ All Install Arguments
    Attempt to link against the zstd library present on the system instead
    of the version distributed with the extension.
 
-   The Python extension only supports linking against a specific version of
-   zstd. So if the system version differs from what is expected, a build
-   or runtime error will result.
-
 ``--warning-as-errors``
    Treat all compiler warnings as errors.
 
@@ -86,11 +77,14 @@ All Install Arguments
 ``--rust-backend``
    Compile the Rust backend (not yet feature complete).
 
-If you invoke ``setup.py``, simply pass the aforementioned arguments. e.g.
-``python3.9 setup.py --no-cffi-backend``. If using ``pip``, use the
-``--install-option`` argument. e.g.
-``python3.9 -m pip install zstandard --install-option --warning-as-errors``.
-Or in a pip requirements file: ``zstandard --install-option="--rust-backend"``.
+Packaging tools newer than ~2023 likely require using a PEP 517
+build backend instead of invoking ``setup.py`` directly. In order to send
+custom arguments to our ``setup.py``, you need to use ``--config-settings``.
+e.g. ``python3 -m pip install zstandard --config-settings='--global-option=--no-cffi-backend'``.
+
+Older packaging tools allowed you to use e.g.
+``python3 -m pip install zstandard --install-option --no-cffi-backend`` or
+just ``python3 setup.py --no-cffi-backend`` directly.
 
 In addition, the following environment variables are recognized:
 
@@ -123,6 +117,11 @@ be specified via the ``ZSTD_EXTRA_COMPILER_ARGS`` environment variable. e.g.
 against. For best results, point this package at the exact same version of
 ``libzstd`` that it bundles. See the bundled ``zstd/zstd.h`` or
 ``zstd/zstd.c`` for which version that is.
+
+A build or run-time error can occur if the version of ``libzstd`` being built
+against does not exactly match our bundled version. Historically, we required
+an exact version match. But in September 2025 we relaxed this constraint to
+only require a minimum version match.
 
 When linking against an external ``libzstd``, not all package features may be
 available. Notably, the ``multi_compress_to_buffer()`` and

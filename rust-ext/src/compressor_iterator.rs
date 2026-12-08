@@ -10,7 +10,7 @@ use {
         stream::{make_in_buffer_source, InBufferSource},
         zstd_safe::CCtx,
     },
-    pyo3::{prelude::*, types::PyBytes},
+    pyo3::{prelude::*, types::PyBytes, IntoPyObjectExt},
     std::sync::Arc,
 };
 
@@ -21,6 +21,8 @@ pub struct ZstdCompressorIterator {
     write_size: usize,
     finished_output: bool,
 }
+
+unsafe impl Sync for ZstdCompressorIterator {}
 
 #[pymethods]
 impl ZstdCompressorIterator {
@@ -56,9 +58,9 @@ impl ZstdCompressorIterator {
             // Emit compressed data, if available.
             if !dest_buffer.is_empty() {
                 // TODO avoid buffer copy
-                let chunk = PyBytes::new_bound(py, &dest_buffer);
+                let chunk = PyBytes::new(py, &dest_buffer);
 
-                return Ok(Some(chunk.into_py(py)));
+                return Ok(Some(chunk.into_py_any(py)?));
             }
 
             // Else read another chunk in hopes of producing output data.
@@ -90,9 +92,9 @@ impl ZstdCompressorIterator {
 
         if !dest_buffer.is_empty() {
             // TODO avoid buffer copy.
-            let chunk = PyBytes::new_bound(py, &dest_buffer);
+            let chunk = PyBytes::new(py, &dest_buffer);
 
-            return Ok(Some(chunk.into_py(py)));
+            return Ok(Some(chunk.into_py_any(py)?));
         }
 
         Ok(None)
