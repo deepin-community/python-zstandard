@@ -1,3 +1,16 @@
+python-zstandard (0.25.0-2deepin1) unstable; urgency=medium
+
+  * Non-maintainer upload.
+  * Fix FTBFS from patch
+    0004-Use-a-separate-switch-for-system-zstd-with-cffi.patch: the deepin
+    OBS pipeline builds the orig tarball from the git tree with the
+    .github directory stripped, so the patch's hunk for
+    .github/workflows/external-zstd.yml had no file to patch and
+    dpkg-source aborted with "can't find file to patch at input line 23".
+    Drop that CI-only hunk; the functional setup.py hunks are unchanged.
+
+ -- lichenggang <lichenggang@uniontech.com>  Tue, 08 Dec 2026 10:11:49 +0800
+
 python-zstandard (0.25.0-2) unstable; urgency=medium
 
   * Team upload.
